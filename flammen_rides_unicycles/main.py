@@ -6,23 +6,10 @@ Project: Flammen Rides Unicycles v1.0.0
 """
 
 import math
+import sys
 
 if __package__:
-    from .dictionaries import (
-        AVAILABLE_RIM_COLORS,
-        BRAKE_OPTIONS,
-        CLAMP_COLORS,
-        CLAMP_STYLES,
-        CRANK_OPTIONS,
-        PEDAL_OPTIONS,
-        RIM_OPTIONS,
-        SADDLE_CUSHION_COLORS,
-        SADDLE_LEATHER_COLORS,
-        SADDLE_OPTIONS,
-        SEAT_POST_OPTIONS,
-        TIRE_OPTIONS,
-        UNICYCLE_BRANDS,
-    )
+    from .dictionaries import get_catalog
     from .pos_defaults import (
         BASE_PRICE,
         EMAIL_PATTERN,
@@ -32,21 +19,7 @@ if __package__:
     )
     from .order_storage import create_order, generate_invoice_number
 else:
-    from dictionaries import (
-        AVAILABLE_RIM_COLORS,
-        BRAKE_OPTIONS,
-        CLAMP_COLORS,
-        CLAMP_STYLES,
-        CRANK_OPTIONS,
-        PEDAL_OPTIONS,
-        RIM_OPTIONS,
-        SADDLE_CUSHION_COLORS,
-        SADDLE_LEATHER_COLORS,
-        SADDLE_OPTIONS,
-        SEAT_POST_OPTIONS,
-        TIRE_OPTIONS,
-        UNICYCLE_BRANDS,
-    )
+    from dictionaries import get_catalog
     from pos_defaults import (
         BASE_PRICE,
         EMAIL_PATTERN,
@@ -175,6 +148,7 @@ def _select_brakes_enabled(brakes_supported: bool) -> bool:
 
 
 def _frame_seatpost_diameter(frame_brand: str, selected_model: str) -> float:
+    UNICYCLE_BRANDS = get_catalog()["UNICYCLE_BRANDS"]
     diameter = UNICYCLE_BRANDS[frame_brand][selected_model].get("seatpost_diameter_mm")
     if (
         isinstance(diameter, bool)
@@ -194,6 +168,7 @@ def model_opts() -> tuple:
     Prompt user for unicycle brand, model, and brake setup preference.
     Return selected frame brand, model, wheel size, and brake preference.
     """
+    UNICYCLE_BRANDS = get_catalog()["UNICYCLE_BRANDS"]
     print(f"\n\n")
     print(f"\t{'=' * 35:^35}")
     print(f"\t{'UNICYCLE MODEL & FRAME SELECTION':^35}")
@@ -238,6 +213,7 @@ def model_opts() -> tuple:
 
 
 def _compatible_tires(frame_wheel_size: str) -> dict:
+    TIRE_OPTIONS = get_catalog()["TIRE_OPTIONS"]
     return {
         brand: matching
         for brand, sizes in TIRE_OPTIONS.items()
@@ -286,6 +262,7 @@ def tire_opts(frame_wheel_size: str) -> str:
 def _compatible_seat_posts(
     frame_seatpost_diameter_mm: float, saddle_mount_style: str
 ) -> list:
+    SEAT_POST_OPTIONS = get_catalog()["SEAT_POST_OPTIONS"]
     return [
         post_name
         for post_name, specs in SEAT_POST_OPTIONS.items()
@@ -295,6 +272,7 @@ def _compatible_seat_posts(
 
 
 def _compatible_saddles(frame_seatpost_diameter_mm: float) -> list:
+    SADDLE_OPTIONS = get_catalog()["SADDLE_OPTIONS"]
     return [
         name
         for name, specs in SADDLE_OPTIONS.items()
@@ -309,6 +287,10 @@ def saddle_opts(frame_seatpost_diameter_mm: float | None = None) -> dict:
     Configure saddle model, cushion width, cushion color, and optional handle leather.
     Return saddle details dictionary including mount_style.
     """
+    catalog = get_catalog()
+    SADDLE_OPTIONS = catalog["SADDLE_OPTIONS"]
+    SADDLE_CUSHION_COLORS = catalog["SADDLE_CUSHION_COLORS"]
+    SADDLE_LEATHER_COLORS = catalog["SADDLE_LEATHER_COLORS"]
     print(f"\n\n")
     print(f"\t{'=' * 35:^35}")
     print(f"\t{'SADDLE SELECTION':^35}")
@@ -380,6 +362,10 @@ def seat_post_opts(frame_seatpost_diameter_mm: float, saddle_mount_style: str) -
     Filter seatposts by frame diameter and saddle mount type (Pivotal vs Standard).
     Configure post length, clamp style, and optional clamp color customization.
     """
+    catalog = get_catalog()
+    SEAT_POST_OPTIONS = catalog["SEAT_POST_OPTIONS"]
+    CLAMP_STYLES = catalog["CLAMP_STYLES"]
+    CLAMP_COLORS = catalog["CLAMP_COLORS"]
     print(f"\n\n")
     print(f"\t{'=' * 35:^35}")
     print(f"\t{'SEATPOST & CLAMP SELECTION':^35}")
@@ -443,6 +429,7 @@ def seat_post_opts(frame_seatpost_diameter_mm: float, saddle_mount_style: str) -
 
 
 def _compatible_rims(wheel_size: str) -> list:
+    RIM_OPTIONS = get_catalog()["RIM_OPTIONS"]
     return [
         rim_name
         for rim_name, specs in RIM_OPTIONS.items()
@@ -455,6 +442,9 @@ def rim_opts(wheel_size: str) -> dict:
     Configure rim model and color filtered by target wheel_size.
     Return a dictionary of selected rim specifications.
     """
+    catalog = get_catalog()
+    RIM_OPTIONS = catalog["RIM_OPTIONS"]
+    AVAILABLE_RIM_COLORS = catalog["AVAILABLE_RIM_COLORS"]
     header_title = f"RIM SELECTION ({wheel_size})"
     print(f"\n\n")
     print(f"\t{'=' * 35:^35}")
@@ -501,6 +491,7 @@ def crank_opts() -> dict:
     """
     Handle crank arm selection, interface checking, length choice, and color customization.
     """
+    CRANK_OPTIONS = get_catalog()["CRANK_OPTIONS"]
     print(f"\n\n")
     print(f"\t{'=' * 35:^35}")
     print(f"\t{'CRANK ARM SELECTION':^35}")
@@ -544,6 +535,7 @@ def pedal_opts() -> dict:
     """
     Handle pedal selection, platform materials, pin types, and color choices.
     """
+    PEDAL_OPTIONS = get_catalog()["PEDAL_OPTIONS"]
     print(f"\n\n")
     print(f"\t{'=' * 35:^35}")
     print(f"\t{'PEDAL SELECTION':^35}")
@@ -599,6 +591,7 @@ def brake_opts(brakes_enabled: bool = True) -> dict:
             "rotor_diameter_mm": "N/A",
         }
 
+    BRAKE_OPTIONS = get_catalog()["BRAKE_OPTIONS"]
     brake_models = list(BRAKE_OPTIONS.keys())
     selected_brake_name = get_menu_choice(
         "Available Brake Systems:",
@@ -885,6 +878,9 @@ def _edit_conflicts(order_data: dict, brakes_enabled: bool) -> list:
 
 def _edit_order_section(order_data: dict, brakes_enabled: bool) -> bool:
     """Edit one section, resolving compatibility conflicts before committing it."""
+    catalog = get_catalog()
+    UNICYCLE_BRANDS = catalog["UNICYCLE_BRANDS"]
+    BRAKE_OPTIONS = catalog["BRAKE_OPTIONS"]
     sections = [
         "Frame",
         "Tire",
@@ -1080,6 +1076,7 @@ def main() -> None:
     """
     Execute the unicycle customization and checkout pipeline in sequence.
     """
+    get_catalog()
     order_data: dict = {}
 
     # 🧠 STEP 1: Select frame & establish wheel_size and brake support
@@ -1135,4 +1132,8 @@ def main() -> None:
 
 # ▶️ Imports expose functions without starting checkout; direct execution starts the app.
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RuntimeError as err:
+        print(str(err), file=sys.stderr)
+        sys.exit(1)
