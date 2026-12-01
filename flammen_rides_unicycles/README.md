@@ -28,6 +28,7 @@ This project is currently in an educational/prototype stage. It contains multipl
 - Billing and shipping information collection
 - Structured order data for final review
 - Persistent order history in `orders.json`
+- Top-level menu to create, view, update, and delete orders
 - Versioned development history in the backup folder
 
 Seatposts must match the selected frame model's `seatpost_diameter_mm` and the
@@ -69,8 +70,11 @@ the exact frame and component versions before assembly.
 ## Product Catalog
 
 `product_catalog.json` is the current source of truth for product data.
-`dictionaries.py` loads it and keeps the existing Python constants available to
-the application. The app does not need a database connection in this mode.
+`dictionaries.py` uses `get_catalog()` to lazily load and cache it via
+`load_catalog()`, avoiding catalog disk I/O at import time. The loader validates
+the JSON object and required sections, raising a clear `RuntimeError` if the
+file is missing, unreadable, or invalid. The app does not need a database
+connection in this mode.
 
 Edit `product_catalog.json` when changing the catalog. The older `menu.json`
 export and its menu utilities are archived in `backup003`.
