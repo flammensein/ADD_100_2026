@@ -7,6 +7,7 @@ Project: Flammen Rides Unicycles v1.0.0
 
 import math
 import sys
+from copy import deepcopy
 
 if __package__:
     from .dictionaries import get_catalog
@@ -17,7 +18,13 @@ if __package__:
         US_STATE_CODES,
         ZIP_CODE_PATTERN,
     )
-    from .order_storage import create_order, generate_invoice_number
+    from .order_storage import (
+        create_order,
+        delete_order,
+        generate_invoice_number,
+        read_orders,
+        update_order,
+    )
 else:
     from dictionaries import get_catalog
     from pos_defaults import (
@@ -27,7 +34,13 @@ else:
         US_STATE_CODES,
         ZIP_CODE_PATTERN,
     )
-    from order_storage import create_order, generate_invoice_number
+    from order_storage import (
+        create_order,
+        delete_order,
+        generate_invoice_number,
+        read_orders,
+        update_order,
+    )
 
 
 def get_menu_choice(
@@ -36,8 +49,8 @@ def get_menu_choice(
     option_label=None,
     default=None,
 ):
-    """
-    Prompt user to choose from a numbered list.
+    """Prompt the user to choose from a numbered list.
+
     Select a default only when the user submits a blank response.
     """
     if not options_list:
@@ -49,9 +62,7 @@ def get_menu_choice(
     if default is not None and default not in options_list:
         raise ValueError("default must be one of options_list.")
 
-    # ℹ️ A generic menu preserves mixed option types (text labels and numeric rotor sizes).
-    # 💡 Translation: option_label changes display text only; return the original choice.
-    # 🧠 Complexity: displaying/checking choices is O(n); indexed selection is O(1).
+    # ℹ️ The label controls display only; the original option is returned.
     while True:
         print(f"\n\t{prompt_text}")
         for index, option in enumerate(options_list, start=1):
@@ -67,7 +78,6 @@ def get_menu_choice(
             print("\n\tINVALID SELECTION - Please try again.")
             continue
 
-        # 🛡️ Catch non-numeric menu input so the program doesn't crash
         try:
             choice_number = int(choice)
         except ValueError:
@@ -78,7 +88,6 @@ def get_menu_choice(
             print("\n\tINVALID SELECTION - Please try again.")
             continue
 
-        # ✅ Return: selected option item from options_list
         return options_list[choice_number - 1]
 
 
@@ -102,7 +111,6 @@ def get_validated_input(
 
         normalized_value = normalize(value)
         if validator is None or validator(normalized_value):
-            # ✅ Return: normalized_value (str)
             return normalized_value
         print(f"\t{invalid_message}")
 
@@ -119,10 +127,8 @@ def get_text_choice(
         raise ValueError("default must be one of options_list.")
 
     print(f"\n\tAvailable Options: {', '.join(options_list)}")
-    # 🧠 Complexity: build this lookup in O(n), then match each response in O(1) average.
-    # 💡 Translation: casefold input for matching, but return the catalog's original casing.
+    # ℹ️ Match case-insensitively while preserving the option's original casing.
     canonical_options = {option.casefold(): option for option in options_list}
-    # ✅ Return: matched canonical option (str)
     return get_validated_input(
         prompt_text,
         validator=lambda value: value.casefold() in canonical_options,
@@ -148,6 +154,7 @@ def _select_brakes_enabled(brakes_supported: bool) -> bool:
 
 
 def _frame_seatpost_diameter(frame_brand: str, selected_model: str) -> float:
+    """Return a frame's validated seatpost diameter in millimeters."""
     UNICYCLE_BRANDS = get_catalog()["UNICYCLE_BRANDS"]
     diameter = UNICYCLE_BRANDS[frame_brand][selected_model].get("seatpost_diameter_mm")
     if (
@@ -164,9 +171,9 @@ def _frame_seatpost_diameter(frame_brand: str, selected_model: str) -> float:
 
 
 def model_opts() -> tuple:
-    """
-    Prompt user for unicycle brand, model, and brake setup preference.
-    Return selected frame brand, model, wheel size, and brake preference.
+    """Select a frame and brake preference.
+
+    Return the brand, model, wheel size, and brake preference in that order.
     """
     UNICYCLE_BRANDS = get_catalog()["UNICYCLE_BRANDS"]
     print(f"\n\n")
@@ -208,7 +215,6 @@ def model_opts() -> tuple:
     model_spec = models_dict.get(selected_model, {})
     brakes_yn = _select_brakes_enabled(model_spec.get("disc_brakes_supported", True))
     wheel_size = model_spec["wheel_size"]
-    # ✅ Return: (selected_brand, selected_model, wheel_size, brakes_yn) (tuple)
     return selected_brand, selected_model, wheel_size, brakes_yn
 
 
@@ -226,17 +232,13 @@ def _compatible_tires(frame_wheel_size: str) -> dict:
 
 
 def tire_opts(frame_wheel_size: str) -> str:
-    """
-    Prompt user for a tire compatible with the selected frame wheel size.
-    Return the selected tire's description.
-    """
+    """Select a tire compatible with the frame's wheel size."""
     print(f"\n\n")
     print(f"\t{'=' * 35:^35}")
     print(f"\t{'TIRE SELECTION':^35}")
     print(f"\t{'=' * 35:^35}")
 
-    # 🧠 Filtering costs O(T + B): check each tire, then remove brands with no matches.
-    # 💡 Translation: keep the full catalog label for display after matching its wheel diameter.
+    # Filtering visits B brands and T tires: O(B + T), assuming bounded label lengths.
     compatible_sizes_by_brand = _compatible_tires(frame_wheel_size)
     if not compatible_sizes_by_brand:
         raise ValueError(f"No tires are available for wheel size {frame_wheel_size}.")
@@ -255,7 +257,6 @@ def tire_opts(frame_wheel_size: str) -> str:
 
     selected_tire = f"{selected_brand} {selected_tire_size}"
     print(f"\n\t✅ Selected Tire: {selected_tire} (Fits {frame_wheel_size} wheel)")
-    # ✅ Return: selected_tire (str)
     return selected_tire
 
 
@@ -272,6 +273,7 @@ def _compatible_seat_posts(
 
 
 def _compatible_saddles(frame_seatpost_diameter_mm: float) -> list:
+    """Find saddles with at least one seatpost that fits the frame."""
     SADDLE_OPTIONS = get_catalog()["SADDLE_OPTIONS"]
     return [
         name
@@ -283,10 +285,7 @@ def _compatible_saddles(frame_seatpost_diameter_mm: float) -> list:
 
 
 def saddle_opts(frame_seatpost_diameter_mm: float | None = None) -> dict:
-    """
-    Configure saddle model, cushion width, cushion color, and optional handle leather.
-    Return saddle details dictionary including mount_style.
-    """
+    """Configure a saddle and return its details, including mount style."""
     catalog = get_catalog()
     SADDLE_OPTIONS = catalog["SADDLE_OPTIONS"]
     SADDLE_CUSHION_COLORS = catalog["SADDLE_CUSHION_COLORS"]
@@ -347,7 +346,6 @@ def saddle_opts(frame_seatpost_diameter_mm: float | None = None) -> dict:
                 default="Brown",
             )
 
-    # ✅ Return: saddle configuration (dict)
     return {
         "saddle_name": selected_saddle_name,
         "mount_style": mount_style,
@@ -358,9 +356,9 @@ def saddle_opts(frame_seatpost_diameter_mm: float | None = None) -> dict:
 
 
 def seat_post_opts(frame_seatpost_diameter_mm: float, saddle_mount_style: str) -> dict:
-    """
-    Filter seatposts by frame diameter and saddle mount type (Pivotal vs Standard).
-    Configure post length, clamp style, and optional clamp color customization.
+    """Configure a seatpost and clamp.
+
+    Filter seatposts by frame diameter and saddle mount type.
     """
     catalog = get_catalog()
     SEAT_POST_OPTIONS = catalog["SEAT_POST_OPTIONS"]
@@ -418,7 +416,6 @@ def seat_post_opts(frame_seatpost_diameter_mm: float, saddle_mount_style: str) -
             default=CLAMP_COLORS[0],
         )
 
-    # ✅ Return: seatpost and clamp configuration (dict)
     return {
         "post_model": selected_post_name,
         "diameter_mm": post_info.get("diameter_mm"),
@@ -438,10 +435,7 @@ def _compatible_rims(wheel_size: str) -> list:
 
 
 def rim_opts(wheel_size: str) -> dict:
-    """
-    Configure rim model and color filtered by target wheel_size.
-    Return a dictionary of selected rim specifications.
-    """
+    """Configure a rim compatible with the selected wheel size."""
     catalog = get_catalog()
     RIM_OPTIONS = catalog["RIM_OPTIONS"]
     AVAILABLE_RIM_COLORS = catalog["AVAILABLE_RIM_COLORS"]
@@ -451,7 +445,8 @@ def rim_opts(wheel_size: str) -> dict:
     print(f"\t{header_title:^35}")
     print(f"\t{'=' * 35:^35}")
 
-    # 🧠 One pass over the rim catalog (O(n)) keeps filtering tied to the selected wheel size.
+    # For R rims and S total listed sizes, filtering is O(R + S),
+    # assuming bounded wheel-size string lengths.
     matching_rims = _compatible_rims(wheel_size)
 
     if not matching_rims:
@@ -467,7 +462,6 @@ def rim_opts(wheel_size: str) -> dict:
         ),
     )
 
-    # 🛡️ Use .get() lookups for safe fallback retrieval if keys are missing
     selected_specs = RIM_OPTIONS.get(selected_rim_name, {})
     final_width = selected_specs.get("width_mm", "Standard")
     final_construction = selected_specs.get("construction", "double-wall")
@@ -478,7 +472,6 @@ def rim_opts(wheel_size: str) -> dict:
         default=AVAILABLE_RIM_COLORS[0],
     )
 
-    # ✅ Return: rim configuration (dict)
     return {
         "rim_model": selected_rim_name,
         "rim_color": selected_color,
@@ -488,9 +481,7 @@ def rim_opts(wheel_size: str) -> dict:
 
 
 def crank_opts() -> dict:
-    """
-    Handle crank arm selection, interface checking, length choice, and color customization.
-    """
+    """Configure crank arms, including length and color."""
     CRANK_OPTIONS = get_catalog()["CRANK_OPTIONS"]
     print(f"\n\n")
     print(f"\t{'=' * 35:^35}")
@@ -522,7 +513,6 @@ def crank_opts() -> dict:
         default=colors[0],
     )
 
-    # ✅ Return: crank configuration (dict)
     return {
         "crank_model": selected_crank_name,
         "interface": interface,
@@ -532,9 +522,7 @@ def crank_opts() -> dict:
 
 
 def pedal_opts() -> dict:
-    """
-    Handle pedal selection, platform materials, pin types, and color choices.
-    """
+    """Select pedals and their color."""
     PEDAL_OPTIONS = get_catalog()["PEDAL_OPTIONS"]
     print(f"\n\n")
     print(f"\t{'=' * 35:^35}")
@@ -562,7 +550,6 @@ def pedal_opts() -> dict:
         default=colors[0],
     )
 
-    # ✅ Return: pedal configuration (dict)
     return {
         "pedal_brand": selected_brand,
         "material": material,
@@ -572,16 +559,12 @@ def pedal_opts() -> dict:
 
 
 def brake_opts(brakes_enabled: bool = True) -> dict:
-    """
-    Handle disc brake system and rotor diameter selection.
-    If brakes_enabled is False, return a bypassed configuration.
-    """
+    """Configure disc brakes or return a bypassed configuration."""
     print(f"\n\n")
     print(f"\t{'=' * 35:^35}")
     print(f"\t{'BRAKE SYSTEM SELECTION':^35}")
     print(f"\t{'=' * 35:^35}")
 
-    # ✅ Return: bypassed brake configuration (dict)
     if not brakes_enabled:
         print("\tℹ️ Disc brakes omitted based on frame choice or user preference.")
         return {
@@ -617,7 +600,6 @@ def brake_opts(brakes_enabled: bool = True) -> dict:
             default=default_rotor,
         )
 
-    # ✅ Return: brake configuration (dict)
     return {
         "brakes_installed": True,
         "brake_model": selected_brake_name,
@@ -627,10 +609,7 @@ def brake_opts(brakes_enabled: bool = True) -> dict:
 
 
 def billing_info() -> dict:
-    """
-    Collect billing details from the user.
-    Return a structured dictionary of billing information.
-    """
+    """Collect billing details from the user."""
     print(f"\n\n")
     print(f"\t{'=' * 35:^35}")
     print(f"\t{'BILLING INFORMATION':^35}")
@@ -648,7 +627,6 @@ def billing_info() -> dict:
         "State (2-letter code)",
         validator=lambda value: value in US_STATE_CODES,
         invalid_message="Enter a valid 2-letter U.S. state or DC code.",
-        # 💡 Translation: store state codes in canonical uppercase form.
         normalize=str.upper,
     )
     zip_code = get_validated_input(
@@ -662,7 +640,6 @@ def billing_info() -> dict:
         default="Credit Card",
     )
 
-    # ✅ Return: billing details (dict)
     return {
         "full_name": full_name,
         "email": email,
@@ -677,10 +654,7 @@ def billing_info() -> dict:
 def shipping_info(
     billing_dict=None,
 ) -> dict:
-    """
-    Collect shipping destination and shipping speed preference.
-    Calculate shipping cost based on the selected method.
-    """
+    """Collect the shipping destination and method, including its cost."""
     print(f"\n\n")
     print(f"\t{'=' * 35:^35}")
     print(f"\t{'SHIPPING INFORMATION & METHOD':^35}")
@@ -693,7 +667,6 @@ def shipping_info(
         normalize=str.lower,
     )
 
-    # 💡 Translation: copy the billing address fields to shipping only when requested.
     if same_as_billing == "y" and billing_dict:
         ship_address = {
             "full_name": billing_dict["full_name"],
@@ -738,7 +711,6 @@ def shipping_info(
     )
     selected = SHIPPING_METHODS[choice]
 
-    # ✅ Return: shipping destination and rate details (dict)
     return {
         "destination": ship_address,
         "method_name": selected["name"],
@@ -755,7 +727,6 @@ def format_invoice(
     total_cost: float,
 ) -> str:
     """Return a customer-readable invoice for the selected order."""
-    # ℹ️ Order data combines heterogeneous catalog records, so nested values are dynamic.
     saddle = order_data.get("saddle", {})
     seat_post = order_data.get("seat_post", {})
     rim = order_data.get("rim", {})
@@ -767,8 +738,6 @@ def format_invoice(
     billing = order_data.get("billing", {})
     shipping_cost = shipping.get("shipping_cost", 0.0)
 
-    # 🖨️ Translation: present structured fields as a receipt without changing saved data.
-    # ✅ Return: complete, human-readable invoice text (str).
     return "\n".join(
         [
             "",
@@ -813,6 +782,60 @@ def format_invoice(
             f"  TOTAL DUE:            ${total_cost:>8.2f}",
             "=" * 58,
         ]
+    )
+
+
+def _calculate_financials(order_data: dict) -> dict:
+    """Calculate the order totals from its current shipping selection."""
+    subtotal = BASE_PRICE
+    tax_amount = subtotal * 0.08
+    shipping_cost = order_data.get("shipping", {}).get("shipping_cost", 0.0)
+    return {
+        "subtotal": subtotal,
+        "tax_amount": tax_amount,
+        "shipping_cost": shipping_cost,
+        "total_cost": subtotal + shipping_cost + tax_amount,
+    }
+
+
+def _select_saved_order(orders: list, prompt_text: str) -> dict | None:
+    """Prompt for a saved order or a return to the main menu."""
+    back = "Back to Main Menu"
+
+    def label(order):
+        if order == back:
+            return back
+        financials = order.get("financials") or _calculate_financials(order)
+        total = financials["total_cost"]
+        return (
+            f"{order['invoice_num']} — {order.get('billing', {}).get('full_name', 'N/A')}"
+            f" — {order.get('selected_model', 'N/A')} (${total:.2f})"
+        )
+
+    selected = get_menu_choice(prompt_text, [*orders, back], option_label=label)
+    return None if selected == back else selected
+
+
+def _load_saved_orders() -> list | None:
+    """Load saved orders or report a storage error."""
+    try:
+        return read_orders()
+    except (OSError, ValueError) as exc:
+        print(f"\n\tUnable to load saved orders: {exc}")
+        return None
+
+
+def _print_saved_invoice(order: dict) -> None:
+    """Display an order using its saved financials when available."""
+    financials = order.get("financials") or _calculate_financials(order)
+    print(
+        format_invoice(
+            order,
+            order["invoice_num"],
+            financials["subtotal"],
+            financials["tax_amount"],
+            financials["total_cost"],
+        )
     )
 
 
@@ -1021,23 +1044,24 @@ def final_order(
     order_data: dict,
     brakes_enabled: bool = True,
 ) -> str:
-    """
-    Generate a unique order ID and allow editing until the order is submitted or canceled.
-    """
-    # ℹ️ The order dictionary combines heterogeneous component records and JSON values.
+    """Review and edit an order until submission or cancellation."""
     try:
         invoice_num = generate_invoice_number()
     except (OSError, ValueError) as exc:
-        raise RuntimeError(f"Unable to generate an invoice number: {exc}") from exc
+        print(f"\n\tUnable to generate an invoice number: {exc}")
+        return "ERROR"
     while True:
-        shipping = order_data.get("shipping", {})
-        shipping_cost = shipping.get("shipping_cost", 0.0)
-        tax_rate = 0.08
-        subtotal = BASE_PRICE
-        tax_amount = subtotal * tax_rate
-        total_cost = subtotal + shipping_cost + tax_amount
+        financials = _calculate_financials(order_data)
 
-        print(format_invoice(order_data, invoice_num, subtotal, tax_amount, total_cost))
+        print(
+            format_invoice(
+                order_data,
+                invoice_num,
+                financials["subtotal"],
+                financials["tax_amount"],
+                financials["total_cost"],
+            )
+        )
 
         choice = get_menu_choice(
             "Order Options:",
@@ -1052,16 +1076,12 @@ def final_order(
         if choice == "1":
             saved_order: dict[str, object] = {"invoice_num": invoice_num}
             saved_order.update(order_data)
-            saved_order["financials"] = {
-                "subtotal": subtotal,
-                "tax_amount": tax_amount,
-                "shipping_cost": shipping_cost,
-                "total_cost": total_cost,
-            }
+            saved_order["financials"] = financials
             try:
                 create_order(saved_order)
             except (OSError, ValueError) as exc:
-                raise RuntimeError(f"Unable to save the order: {exc}") from exc
+                print(f"\n\tUnable to save the order: {exc}")
+                return "ERROR"
             print(f"\n\t🎉 Order {invoice_num} has been successfully submitted!")
             return "SUBMITTED"
         if choice == "2":
@@ -1072,11 +1092,8 @@ def final_order(
         return "CANCELED"
 
 
-def main() -> None:
-    """
-    Execute the unicycle customization and checkout pipeline in sequence.
-    """
-    get_catalog()
+def build_new_order() -> None:
+    """Run the unicycle customization and checkout pipeline."""
     order_data: dict = {}
 
     # 🧠 STEP 1: Select frame & establish wheel_size and brake support
@@ -1128,6 +1145,123 @@ def main() -> None:
 
     # 🧠 STEP 8: Review the completed configuration and checkout.
     final_order(order_data, brakes_enabled)
+
+
+def view_saved_orders() -> None:
+    """Display saved invoices until the user returns to the main menu."""
+    orders = _load_saved_orders()
+    if orders is None:
+        return
+    if not orders:
+        print("\n\tNo saved orders found.")
+        return
+    while True:
+        selected = _select_saved_order(orders, "Select an order to view:")
+        if selected is None:
+            return
+        _print_saved_invoice(selected)
+
+
+def update_saved_order() -> None:
+    """Edit a saved order and persist it only after confirmation."""
+    orders = _load_saved_orders()
+    if orders is None:
+        return
+    if not orders:
+        print("\n\tNo saved orders found.")
+        return
+    selected = _select_saved_order(orders, "Select an order to update:")
+    if selected is None:
+        return
+    invoice_num = selected["invoice_num"]
+    working_order = deepcopy(
+        {key: value for key, value in selected.items() if key not in {"invoice_num", "financials"}}
+    )
+    brakes_enabled = working_order.get("brakes", {}).get("brakes_installed", False)
+
+    while True:
+        brakes_enabled = _edit_order_section(working_order, brakes_enabled)
+        financials = _calculate_financials(working_order)
+        print(
+            format_invoice(
+                working_order,
+                invoice_num,
+                financials["subtotal"],
+                financials["tax_amount"],
+                financials["total_cost"],
+            )
+        )
+        choice = get_menu_choice(
+            "Update Options:",
+            ["Save Changes", "Edit Another Section", "Cancel Update"],
+        )
+        if choice == "Save Changes":
+            working_order["financials"] = financials
+            try:
+                update_order(invoice_num, working_order)
+            except (OSError, ValueError, KeyError) as exc:
+                print(f"\n\tUnable to update order {invoice_num}: {exc}")
+                return
+            print(f"\n\tOrder {invoice_num} has been updated.")
+            return
+        if choice == "Cancel Update":
+            print("\n\tUpdate canceled; no changes were saved.")
+            return
+
+
+def delete_saved_order() -> None:
+    """Delete a saved order only after user confirmation."""
+    orders = _load_saved_orders()
+    if orders is None:
+        return
+    if not orders:
+        print("\n\tNo saved orders found.")
+        return
+    selected = _select_saved_order(orders, "Select an order to delete:")
+    if selected is None:
+        return
+    _print_saved_invoice(selected)
+    invoice_num = selected["invoice_num"]
+    confirmation = get_validated_input(
+        f"Delete order {invoice_num}? (y/n)",
+        validator=lambda value: value in {"y", "n"},
+        invalid_message="Please enter 'y' or 'n'.",
+        normalize=str.lower,
+    )
+    if confirmation == "n":
+        print("\n\tDeletion canceled.")
+        return
+    try:
+        delete_order(invoice_num)
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"\n\tUnable to delete order {invoice_num}: {exc}")
+        return
+    print(f"\n\tOrder {invoice_num} has been deleted.")
+
+
+def main() -> None:
+    """Show the main menu until the user exits."""
+    get_catalog()
+    options = [
+        "Build New Custom Unicycle",
+        "View Saved Orders",
+        "Update Existing Order",
+        "Delete Saved Order",
+        "Exit",
+    ]
+    while True:
+        choice = get_menu_choice("Main Menu:", options)
+        if choice == options[0]:
+            build_new_order()
+        elif choice == options[1]:
+            view_saved_orders()
+        elif choice == options[2]:
+            update_saved_order()
+        elif choice == options[3]:
+            delete_saved_order()
+        else:
+            print("\n\tGoodbye!")
+            break
 
 
 # ▶️ Imports expose functions without starting checkout; direct execution starts the app.

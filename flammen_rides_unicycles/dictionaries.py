@@ -25,6 +25,7 @@ _REQUIRED_CATALOG_KEYS = (
 
 
 def load_catalog(catalog_file: Path = DEFAULT_CATALOG_FILE) -> dict[str, Any]:
+    """Load and validate the product catalog from a JSON file."""
     try:
         with catalog_file.open(encoding="utf-8") as file:
             catalog = json.load(file)
@@ -44,6 +45,7 @@ def load_catalog(catalog_file: Path = DEFAULT_CATALOG_FILE) -> dict[str, Any]:
 
 
 def get_catalog() -> dict[str, Any]:
+    """Return the cached product catalog, loading it on first access."""
     global _CATALOG
     if _CATALOG is None:
         _CATALOG = load_catalog()
