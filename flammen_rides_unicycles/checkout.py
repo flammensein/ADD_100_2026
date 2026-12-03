@@ -1,4 +1,11 @@
-"""Billing, shipping, invoice, and order-total helpers."""
+"""
+-----------------------------------------------------------------------
+ASSIGNMENT 13B: Python Portion of Final
+Project: Flammen Rides Unicycles v4.0.0
+Module: Billing, shipping, invoices, and totals
+Entry point: main.py
+-----------------------------------------------------------------------
+"""
 
 from __future__ import annotations
 

@@ -1,4 +1,11 @@
-"""Order creation, editing, review, and saved-order workflows."""
+"""
+-----------------------------------------------------------------------
+ASSIGNMENT 13B: Python Portion of Final
+Project: Flammen Rides Unicycles v4.0.0
+Module: Order creation, review, editing, and saved-order workflows
+Entry point: main.py
+-----------------------------------------------------------------------
+"""
 
 from __future__ import annotations
 

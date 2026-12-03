@@ -1,4 +1,11 @@
-"""Shared prompts and configuration display helpers."""
+"""
+-----------------------------------------------------------------------
+ASSIGNMENT 13B: Python Portion of Final
+Project: Flammen Rides Unicycles v4.0.0
+Module: Shared prompts and configuration display
+Entry point: main.py
+-----------------------------------------------------------------------
+"""
 
 from __future__ import annotations
 

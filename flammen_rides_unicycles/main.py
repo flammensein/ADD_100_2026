@@ -1,4 +1,11 @@
-"""Run the Flammen Rides Unicycles point-of-sale application."""
+"""
+-----------------------------------------------------------------------
+ASSIGNMENT 13B: Python Portion of Final
+Project: Flammen Rides Unicycles v4.0.0
+Module: Application entry point
+Entry point: main.py
+-----------------------------------------------------------------------
+"""
 
 from __future__ import annotations
 

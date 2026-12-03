@@ -1,4 +1,11 @@
-"""Load the product catalog from product_catalog.json."""
+"""
+-----------------------------------------------------------------------
+ASSIGNMENT 13B: Python Portion of Final
+Project: Flammen Rides Unicycles v4.0.0
+Module: Product catalog loading and validation
+Entry point: main.py
+-----------------------------------------------------------------------
+"""
 
 import json
 from pathlib import Path
