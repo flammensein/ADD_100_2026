@@ -1,7 +1,7 @@
 """
 -----------------------------------------------------------------------
-ASSIGNMENT 13B: Python Portion of Final
-Project: Flammen Rides Unicycles v4.0.0
+ASSIGNMENT 10B: SPRINT 3 - REFACTORING & DATA ACCOUNTABILITY
+Project: Flammen Rides Unicycles v3.1.1 [changing version numbering scheme]
 Module: Billing, shipping, invoices, and totals
 Entry point: main.py
 -----------------------------------------------------------------------
@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 if __package__:
+    from .dictionaries import load_state_tax_rates
     from .pos_defaults import (
         BASE_PRICE,
         EMAIL_PATTERN,
@@ -21,6 +22,7 @@ if __package__:
     )
     from .ui import get_menu_choice, get_text_choice, get_validated_input
 else:
+    from dictionaries import load_state_tax_rates
     from pos_defaults import (
         BASE_PRICE,
         EMAIL_PATTERN,
@@ -206,7 +208,7 @@ def format_invoice(
             "",
             "TOTALS",
             f"  Subtotal:             ${subtotal:>8.2f}",
-            f"  Estimated Tax (8%):   ${tax_amount:>8.2f}",
+            f"  Estimated Tax (state-level): ${tax_amount:>8.2f}",
             f"  Shipping & Handling:  ${shipping_cost:>8.2f}",
             "-" * 58,
             f"  TOTAL DUE:            ${total_cost:>8.2f}",
@@ -218,8 +220,33 @@ def format_invoice(
 def _calculate_financials(order_data: dict[str, Any]) -> dict[str, float]:
     """Calculate the order totals from its current shipping selection."""
     subtotal = BASE_PRICE
-    tax_amount = subtotal * 0.08
-    shipping_cost = order_data.get("shipping", {}).get("shipping_cost", 0.0)
+    shipping = order_data.get("shipping")
+    if not isinstance(shipping, dict):
+        raise RuntimeError(
+            "A shipping destination is required to calculate sales tax."
+        )
+
+    destination = shipping.get("destination")
+    if not isinstance(destination, dict):
+        raise RuntimeError(
+            "A shipping destination is required to calculate sales tax."
+        )
+
+    state = destination.get("state")
+    if not isinstance(state, str) or not state.strip():
+        raise RuntimeError(
+            "A shipping destination state is required to calculate sales tax."
+        )
+    state = state.strip().upper()
+    if state not in US_STATE_CODES:
+        raise RuntimeError(f"Invalid shipping destination state: {state}.")
+
+    state_tax_rates = load_state_tax_rates()
+    if state not in state_tax_rates:
+        raise RuntimeError(f"No state sales tax rate is configured for {state}.")
+    state_tax_rate = state_tax_rates[state]
+    tax_amount = subtotal * state_tax_rate
+    shipping_cost = shipping.get("shipping_cost", 0.0)
     return {
         "subtotal": subtotal,
         "tax_amount": tax_amount,

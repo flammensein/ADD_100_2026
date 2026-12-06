@@ -1,6 +1,8 @@
-# Flammen Rides Unicycles
+# Flammen Rides Unicycles — Sprint 3
 
-A Python-based prototype for configuring and customizing a unicycle build from a catalog of parts, brands, sizes, and options. This project models the core workflow of a product configurator: selecting a model, matching compatible components, generating a customized order summary, and preparing the data needed for checkout and invoicing.
+A Python-based prototype for configuring a unicycle from a catalog of parts,
+brands, sizes, and options. This folder contains the Discussion 10B Sprint 3
+submission, including the configurator, checkout, order storage, and tax data.
 
 ## Overview
 
@@ -17,7 +19,25 @@ The project is built as a prototype and is intended to reflect best practices fo
 
 ## Project Status
 
-This project is currently in an educational/prototype stage. It contains multiple iterative versions of the customization flow and archived backups, which is common in early-stage development. Some scripts are likely incomplete or transitional, and the codebase should be treated as a working learning project rather than a production e-commerce platform.
+This project is an educational prototype, not a production e-commerce
+platform. Checkout uses a fixed base price rather than calculating prices from
+the selected components.
+
+## Running the Program
+
+From this folder, use Python 3.12 or newer:
+
+```bash
+python3 main.py
+```
+
+The main menu offers options to build, view, update, and delete orders.
+Submitting, updating, or deleting an order changes `orders.json` in this folder.
+Run the included state tax tests from this folder with:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
 
 ## Features
 
@@ -29,7 +49,7 @@ This project is currently in an educational/prototype stage. It contains multipl
 - Structured order data for final review
 - Persistent order history in `orders.json`
 - Top-level menu to create, view, update, and delete orders
-- Versioned development history in the backup folder
+- State-level sales tax estimates based on the shipping destination
 
 Seatposts must match the selected frame model's `seatpost_diameter_mm` and the
 saddle's mount style; seatpost `compatible_brands` entries are not used for
@@ -76,41 +96,64 @@ the JSON object and required sections, raising a clear `RuntimeError` if the
 file is missing, unreadable, or invalid. The app does not need a database
 connection in this mode.
 
-Edit `product_catalog.json` when changing the catalog. The older `menu.json`
-export and its menu utilities are archived in `backup003`.
+Edit `product_catalog.json` when changing the catalog.
 
 ## Order History
 
-Submitted orders are appended to `orders.json` in this folder. Each order starts
-with its invoice number, followed by the configuration, customer and shipping
-details, and financial totals. The human-readable invoice, with the invoice
-number at the top, is displayed before the customer confirms submission.
+Submitted orders are appended to `orders.json` in this folder. Each order
+contains an invoice number, configuration, customer and shipping details, and
+financial totals. The human-readable invoice, with the invoice number at the
+top, is displayed before the customer confirms submission.
 `order_storage.py` provides functions to read, create,
 update, and delete saved orders; writes replace the JSON file atomically so an
 interrupted save does not leave a partially written order history.
+Saved orders retain their recorded financial totals when viewed; totals are
+recalculated when an order is updated.
 
-## Deferred MySQL Migration
+## State Sales Tax
 
-The MySQL migration is paused. Its schema, seeder, optional driver requirements,
-and related tests are archived in `backup003` for later. The application
-currently reads from the JSON file.
+`state_sales_tax.json` maps each supported state or DC postal code to its
+state-level rate as a decimal fraction. Rates were checked on December 6, 2026,
+using the Tax Foundation's [2026 midyear state and local sales tax table](https://taxfoundation.org/data/all/state/2026-sales-tax-rates-midyear/),
+which reports state rates effective July 1, 2026. The file contains state-level
+rates only; it does not include variable city, county, or other local rates.
+Alaska's entry is zero even though some Alaska localities impose sales taxes.
+The source includes mandatory statewide local add-ons in the reported state
+rates for California, Utah, and Virginia. New Mexico's rate is its statewide
+gross receipts tax rate.
+
+Checkout selects the rate using the shipping destination state and applies it
+to the existing taxable subtotal; shipping remains untaxed. This is a
+state-level estimate, not a complete tax calculation. Review and update the
+rate data and this source/effective-date note before future releases.
+The loader requires an entry for every supported state and DC and reports
+missing or invalid data rather than silently selecting a default rate.
+
+## Reflection
+
+**How do Keyword Arguments make your `main()` function easier to read for a new developer?**
+
+By using Keyword Arguments, it's easier to follow values through the code which
+makes understanding/troubleshooting/debugging/updating the code easier to do in
+the future.
 
 ## Directory Structure
 
 ```text
-flammen_rides_unicycles/
-├── backup001/                  # Archived project files
-├── backup002/                  # Archived project files
-├── backup003/                  # Deferred and unused files
+10B_Sprint_Submission/
+├── README.md                  # Project and submission documentation
 ├── checkout.py                # Billing, shipping, invoices, and totals
 ├── configurator.py            # Component selection and compatibility checks
-├── dictionaries.py            # Loads the JSON catalog for Python callers
+├── dictionaries.py            # Catalog and state tax data loading
+├── emoji-comment-legend.md    # Comment conventions
 ├── main.py                    # Application entry point and top-level menu
 ├── order_management.py        # Build, review, edit, and saved-order workflows
 ├── order_storage.py           # Persistent order history and CRUD operations
+├── orders.json                # Saved order history
 ├── pos_defaults.py            # POS constants
 ├── product_catalog.json       # Source-of-truth product catalog
-├── orders.json                # Created when the first order is submitted
-├── ui.py                      # Shared prompts and configuration display
-└── README.md                  # Project documentation
+├── state_sales_tax.json       # Management-maintained state tax-rate data
+├── tests/
+│   └── test_state_tax.py      # State tax calculation and validation tests
+└── ui.py                      # Shared prompts and configuration display
 ```

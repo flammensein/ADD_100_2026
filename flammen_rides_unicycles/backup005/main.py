@@ -1,7 +1,7 @@
 """
 -----------------------------------------------------------------------
 ASSIGNMENT 13B: Python Portion of Final
-Project: Flammen Rides Unicycles v3.0.0
+Project: Flammen Rides Unicycles v3.3
 -----------------------------------------------------------------------
 """
 
@@ -1175,7 +1175,11 @@ def update_saved_order() -> None:
         return
     invoice_num = selected["invoice_num"]
     working_order = deepcopy(
-        {key: value for key, value in selected.items() if key not in {"invoice_num", "financials"}}
+        {
+            key: value
+            for key, value in selected.items()
+            if key not in {"invoice_num", "financials"}
+        }
     )
     brakes_enabled = working_order.get("brakes", {}).get("brakes_installed", False)
 

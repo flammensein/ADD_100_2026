@@ -1,7 +1,7 @@
 """
 -----------------------------------------------------------------------
-ASSIGNMENT 13B: Python Portion of Final
-Project: Flammen Rides Unicycles v4.0.0
+ASSIGNMENT 10B: SPRINT 3 - REFACTORING & DATA ACCOUNTABILITY
+Project: Flammen Rides Unicycles v3.1.1 [changing version numbering scheme]
 Module: Point-of-sale defaults and validation options
 Entry point: main.py
 -----------------------------------------------------------------------
