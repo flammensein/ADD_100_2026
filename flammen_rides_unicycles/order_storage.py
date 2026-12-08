@@ -1,4 +1,11 @@
-"""Persistent JSON storage for submitted unicycle orders."""
+"""
+-----------------------------------------------------------------------
+ASSIGNMENT 13B: Python Portion of Final
+Project: Flammen Rides Unicycles v4.0.0
+Module: Persistent order storage
+Entry point: main.py
+-----------------------------------------------------------------------
+"""
 
 import json
 import os

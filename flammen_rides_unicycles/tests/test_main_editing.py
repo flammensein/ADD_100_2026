@@ -1,9 +1,10 @@
 import unittest
+from collections.abc import Callable
 from contextlib import redirect_stdout
 from io import StringIO
 from unittest.mock import patch
 
-from flammen_rides_unicycles import main as configurator
+from flammen_rides_unicycles import configurator, main as application, order_management
 
 
 class OrderEditingTests(unittest.TestCase):
@@ -26,27 +27,27 @@ class OrderEditingTests(unittest.TestCase):
         order_data = self.order_data
         with (
             patch.object(
-                configurator,
+                order_management,
                 "get_menu_choice",
                 side_effect=["Frame", "Change Affected Sections"],
             ),
             patch.object(
-                configurator,
+                order_management,
                 "model_opts",
                 return_value=("Nimbus Unicycles", 'Oracle 29" Mountain', '29"', False),
             ),
             patch.object(
-                configurator, "tire_opts", return_value='Maxxis 29 x 2.5"'
+                order_management, "tire_opts", return_value='Maxxis 29 x 2.5"'
             ) as tire,
             patch.object(
-                configurator,
+                order_management,
                 "seat_post_opts",
                 return_value={"post_model": "Nimbus Standard Aluminum Seatpost"},
             ) as seat_post,
-            patch.object(configurator, "rim_opts") as rim,
-            patch.object(configurator, "brake_opts") as brakes,
+            patch.object(order_management, "rim_opts") as rim,
+            patch.object(order_management, "brake_opts") as brakes,
         ):
-            updated_brakes_enabled = configurator._edit_order_section(
+            updated_brakes_enabled = order_management._edit_order_section(
                 order_data, False
             )
 
@@ -70,22 +71,22 @@ class OrderEditingTests(unittest.TestCase):
         order_data = self.order_data
         with (
             patch.object(
-                configurator,
+                order_management,
                 "get_menu_choice",
                 side_effect=["Saddle", "Change Affected Sections"],
             ),
             patch.object(
-                configurator,
+                order_management,
                 "saddle_opts",
                 return_value={"mount_style": "Pivotal"},
             ),
             patch.object(
-                configurator,
+                order_management,
                 "seat_post_opts",
                 return_value={"post_model": "KH Forged Fixed Pivotal Seatpost"},
             ) as seat_post,
         ):
-            configurator._edit_order_section(order_data, False)
+            order_management._edit_order_section(order_data, False)
 
         self.assertEqual(order_data["saddle"], {"mount_style": "Pivotal"})
         self.assertEqual(
@@ -97,13 +98,13 @@ class OrderEditingTests(unittest.TestCase):
 
     def test_compatible_saddle_edit_keeps_seatpost(self) -> None:
         with (
-            patch.object(configurator, "get_menu_choice", return_value="Saddle") as menu,
+            patch.object(order_management, "get_menu_choice", return_value="Saddle") as menu,
             patch.object(
-                configurator, "saddle_opts", return_value={"mount_style": "Standard"}
+                order_management, "saddle_opts", return_value={"mount_style": "Standard"}
             ),
-            patch.object(configurator, "seat_post_opts") as seat_post,
+            patch.object(order_management, "seat_post_opts") as seat_post,
         ):
-            configurator._edit_order_section(self.order_data, False)
+            order_management._edit_order_section(self.order_data, False)
 
         menu.assert_called_once()
         seat_post.assert_not_called()
@@ -116,13 +117,13 @@ class OrderEditingTests(unittest.TestCase):
         new_billing = {"full_name": "New Customer"}
         new_shipping = {"destination": {"full_name": "New Customer"}}
         with (
-            patch.object(configurator, "get_menu_choice", return_value="Billing"),
-            patch.object(configurator, "billing_info", return_value=new_billing),
+            patch.object(order_management, "get_menu_choice", return_value="Billing"),
+            patch.object(order_management, "billing_info", return_value=new_billing),
             patch.object(
-                configurator, "shipping_info", return_value=new_shipping
+                order_management, "shipping_info", return_value=new_shipping
             ) as shipping,
         ):
-            configurator._edit_order_section(order_data, False)
+            order_management._edit_order_section(order_data, False)
 
         self.assertEqual(order_data["billing"], new_billing)
         self.assertEqual(order_data["shipping"], new_shipping)
@@ -181,10 +182,10 @@ class OrderEditingTests(unittest.TestCase):
         self.assertNotIn("QU-AX Pivotal Seatpost", compatible)
 
     def test_missing_frame_diameter_reports_error(self) -> None:
-        with patch.dict(
-            configurator.UNICYCLE_BRANDS,
-            {"Example": {"Model": {"wheel_size": '24"'}}},
-            clear=True,
+        with patch.object(
+            configurator,
+            "get_catalog",
+            return_value={"UNICYCLE_BRANDS": {"Example": {"Model": {"wheel_size": '24"'}}}},
         ):
             with self.assertRaisesRegex(ValueError, "seatpost_diameter_mm"):
                 configurator.model_opts()
@@ -204,8 +205,12 @@ class OrderEditingTests(unittest.TestCase):
                 },
             }
         }
+        catalog = {
+            **configurator.get_catalog(),
+            "UNICYCLE_BRANDS": frames,
+        }
         with (
-            patch.dict(configurator.UNICYCLE_BRANDS, frames, clear=True),
+            patch.object(configurator, "get_catalog", return_value=catalog),
             patch.object(
                 configurator, "get_menu_choice", side_effect=["Example", "Available"]
             ) as menu,
@@ -224,15 +229,15 @@ class OrderEditingTests(unittest.TestCase):
             }
         )
         with (
-            patch.object(configurator, "get_menu_choice", return_value="Frame") as menu,
+            patch.object(order_management, "get_menu_choice", return_value="Frame") as menu,
             patch.object(
-                configurator,
+                order_management,
                 "model_opts",
                 return_value=("Club Unicycles", 'Club 24"', '24"', False),
             ),
-            patch.object(configurator, "seat_post_opts") as seat_post,
+            patch.object(order_management, "seat_post_opts") as seat_post,
         ):
-            configurator._edit_order_section(order_data, False)
+            order_management._edit_order_section(order_data, False)
 
         menu.assert_called_once()
         seat_post.assert_not_called()
@@ -251,7 +256,7 @@ class OrderEditingTests(unittest.TestCase):
         )
         with (
             patch.object(
-                configurator,
+                order_management,
                 "get_menu_choice",
                 side_effect=[
                     "Frame",
@@ -260,21 +265,21 @@ class OrderEditingTests(unittest.TestCase):
                 ],
             ),
             patch.object(
-                configurator,
+                order_management,
                 "model_opts",
                 return_value=("Qu-Ax Unicycles", 'RGB 29" Cross/Muni', '29"', False),
             ),
-            patch.object(configurator, "tire_opts", return_value='Maxxis 29 x 2.5"'),
+            patch.object(order_management, "tire_opts", return_value='Maxxis 29 x 2.5"'),
             patch.object(
-                configurator, "saddle_opts", return_value={"mount_style": "Pivotal"}
+                order_management, "saddle_opts", return_value={"mount_style": "Pivotal"}
             ),
             patch.object(
-                configurator,
+                order_management,
                 "seat_post_opts",
                 return_value={"post_model": "QU-AX Pivotal Seatpost"},
             ) as seat_post,
         ):
-            configurator._edit_order_section(order_data, False)
+            order_management._edit_order_section(order_data, False)
 
         self.assertEqual(order_data["seat_post"]["post_model"], "QU-AX Pivotal Seatpost")
         seat_post.assert_called_once_with(
@@ -301,15 +306,15 @@ class OrderEditingTests(unittest.TestCase):
         original_order = dict(order_data)
         with (
             patch.object(
-                configurator, "get_menu_choice", side_effect=["Frame", "Cancel Edit"]
+                order_management, "get_menu_choice", side_effect=["Frame", "Cancel Edit"]
             ),
             patch.object(
-                configurator,
+                order_management,
                 "model_opts",
                 return_value=("Nimbus Unicycles", 'Oracle 29" Mountain', '29"', False),
             ),
         ):
-            brakes_enabled = configurator._edit_order_section(order_data, False)
+            brakes_enabled = order_management._edit_order_section(order_data, False)
 
         self.assertEqual(order_data, original_order)
         self.assertFalse(brakes_enabled)
@@ -321,23 +326,23 @@ class OrderEditingTests(unittest.TestCase):
         original_order = dict(order_data)
         with (
             patch.object(
-                configurator,
+                order_management,
                 "get_menu_choice",
                 side_effect=["Frame", "Change Affected Sections", "Cancel Edit"],
             ),
             patch.object(
-                configurator,
+                order_management,
                 "model_opts",
                 return_value=("Nimbus Unicycles", 'Oracle 29" Mountain', '29"', False),
             ),
             patch.object(
-                configurator, "tire_opts", return_value='Maxxis 29 x 2.5"'
+                order_management, "tire_opts", return_value='Maxxis 29 x 2.5"'
             ),
             patch.object(
-                configurator, "saddle_opts", return_value={"mount_style": "Standard"}
+                order_management, "saddle_opts", return_value={"mount_style": "Standard"}
             ),
         ):
-            configurator._edit_order_section(order_data, False)
+            order_management._edit_order_section(order_data, False)
 
         self.assertEqual(order_data, original_order)
 
@@ -347,7 +352,7 @@ class OrderEditingTests(unittest.TestCase):
         order_data["seat_post"] = {"post_model": "KH Forged Fixed Pivotal Seatpost"}
         with (
             patch.object(
-                configurator,
+                order_management,
                 "get_menu_choice",
                 side_effect=[
                     "Frame",
@@ -356,21 +361,21 @@ class OrderEditingTests(unittest.TestCase):
                 ],
             ),
             patch.object(
-                configurator,
+                order_management,
                 "model_opts",
                 return_value=("Nimbus Unicycles", 'Oracle 29" Mountain', '29"', False),
             ),
-            patch.object(configurator, "tire_opts", return_value='Maxxis 29 x 2.5"'),
+            patch.object(order_management, "tire_opts", return_value='Maxxis 29 x 2.5"'),
             patch.object(
-                configurator, "saddle_opts", return_value={"mount_style": "Standard"}
+                order_management, "saddle_opts", return_value={"mount_style": "Standard"}
             ),
             patch.object(
-                configurator,
+                order_management,
                 "seat_post_opts",
                 return_value={"post_model": "Nimbus Standard Aluminum Seatpost"},
             ),
         ):
-            configurator._edit_order_section(order_data, False)
+            order_management._edit_order_section(order_data, False)
 
         self.assertEqual(order_data["frame_brand"], "Nimbus Unicycles")
         self.assertEqual(order_data["saddle"]["mount_style"], "Standard")
@@ -384,23 +389,23 @@ class OrderEditingTests(unittest.TestCase):
         output = StringIO()
         with (
             patch.object(
-                configurator,
+                order_management,
                 "get_menu_choice",
                 side_effect=["Frame", "Change Affected Sections"],
             ),
             patch.object(
-                configurator,
+                order_management,
                 "model_opts",
                 return_value=(
                     "Kris Holm Unicycles (KHU)", "KH24 Mountain", '24"', False
                 ),
             ),
             patch.object(
-                configurator, "brake_opts", return_value={"brakes_installed": False}
+                order_management, "brake_opts", return_value={"brakes_installed": False}
             ) as brakes,
             redirect_stdout(output),
         ):
-            enabled = configurator._edit_order_section(order_data, True)
+            enabled = order_management._edit_order_section(order_data, True)
 
         self.assertFalse(enabled)
         self.assertFalse(order_data["brakes"]["brakes_installed"])
@@ -412,21 +417,21 @@ class OrderEditingTests(unittest.TestCase):
         output = StringIO()
         with (
             patch.object(
-                configurator,
+                order_management,
                 "generate_invoice_number",
                 return_value="INV-EDIT",
             ),
             patch.object(
-                configurator,
+                order_management,
                 "get_menu_choice",
                 side_effect=["2", "Tire", "1"],
             ),
-            patch.object(configurator, "tire_opts", return_value='Nimbus 24 x 3.0"'),
-            patch.object(configurator, "format_invoice", return_value="Invoice"),
-            patch.object(configurator, "create_order") as create_order,
+            patch.object(order_management, "tire_opts", return_value='Nimbus 24 x 3.0"'),
+            patch.object(order_management, "format_invoice", return_value="Invoice"),
+            patch.object(order_management, "create_order") as create_order,
             redirect_stdout(output),
         ):
-            status = configurator.final_order(order_data, brakes_enabled=False)
+            status = order_management.final_order(order_data, brakes_enabled=False)
 
         self.assertEqual(status, "SUBMITTED")
         self.assertEqual(order_data["tire"], 'Nimbus 24 x 3.0"')
@@ -436,8 +441,11 @@ class OrderEditingTests(unittest.TestCase):
         self.assertIn("successfully submitted", output.getvalue())
 
     def test_build_displays_accumulated_selections_before_each_section(self) -> None:
-        def choose(label, value):
-            def selection(*args, **kwargs):
+        def choose(
+            label: str,
+            value: object,
+        ) -> Callable[..., object]:
+            def selection(*args: object, **kwargs: object) -> object:
                 print(f"BEGIN {label}")
                 return value
 
@@ -446,7 +454,7 @@ class OrderEditingTests(unittest.TestCase):
         output = StringIO()
         with (
             patch.object(
-                configurator,
+                order_management,
                 "model_opts",
                 side_effect=choose(
                     "Frame",
@@ -454,54 +462,54 @@ class OrderEditingTests(unittest.TestCase):
                 ),
             ),
             patch.object(
-                configurator, "tire_opts", side_effect=choose("Tire", "Tire choice")
+                order_management, "tire_opts", side_effect=choose("Tire", "Tire choice")
             ),
             patch.object(
-                configurator,
+                order_management,
                 "saddle_opts",
                 side_effect=choose(
                     "Saddle", {"saddle_name": "Saddle choice", "mount_style": "Standard"}
                 ),
             ),
             patch.object(
-                configurator,
+                order_management,
                 "seat_post_opts",
                 side_effect=choose("Seatpost", {"post_model": "Post choice"}),
             ),
             patch.object(
-                configurator,
+                order_management,
                 "rim_opts",
                 side_effect=choose("Rim", {"rim_model": "Rim choice"}),
             ),
             patch.object(
-                configurator,
+                order_management,
                 "crank_opts",
                 side_effect=choose("Cranks", {"crank_model": "Crank choice"}),
             ),
             patch.object(
-                configurator,
+                order_management,
                 "pedal_opts",
                 side_effect=choose("Pedals", {"pedal_brand": "Pedal choice"}),
             ),
             patch.object(
-                configurator,
+                order_management,
                 "brake_opts",
                 side_effect=choose("Brakes", {"brakes_installed": False}),
             ),
             patch.object(
-                configurator,
+                order_management,
                 "billing_info",
                 side_effect=choose("Billing", {"full_name": "Customer"}),
             ),
             patch.object(
-                configurator,
+                order_management,
                 "shipping_info",
                 side_effect=choose("Shipping", {"destination": {"city": "Example"}}),
             ),
-            patch.object(configurator, "final_order") as final_order,
+            patch.object(order_management, "final_order") as final_order,
             redirect_stdout(output),
         ):
-            configurator.main()
+            order_management.build_new_order()
 
         text = output.getvalue()
         sections = [
@@ -526,6 +534,20 @@ class OrderEditingTests(unittest.TestCase):
         saved = final_order.call_args.args[0]
         self.assertEqual(saved["shipping"]["destination"]["city"], "Example")
         self.assertFalse(final_order.call_args.args[1])
+
+    def test_main_dispatches_to_the_selected_workflow(self) -> None:
+        with (
+            patch.object(
+                application,
+                "get_menu_choice",
+                side_effect=["Build New Custom Unicycle", "Exit"],
+            ),
+            patch.object(application, "build_new_order") as build_new_order,
+            redirect_stdout(StringIO()),
+        ):
+            application.main()
+
+        build_new_order.assert_called_once_with()
 
 
 if __name__ == "__main__":

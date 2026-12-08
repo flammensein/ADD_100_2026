@@ -102,11 +102,15 @@ flammen_rides_unicycles/
 ├── backup001/                  # Archived project files
 ├── backup002/                  # Archived project files
 ├── backup003/                  # Deferred and unused files
+├── checkout.py                # Billing, shipping, invoices, and totals
+├── configurator.py            # Component selection and compatibility checks
 ├── dictionaries.py            # Loads the JSON catalog for Python callers
-├── main.py                    # Current configurator
+├── main.py                    # Application entry point and top-level menu
+├── order_management.py        # Build, review, edit, and saved-order workflows
 ├── order_storage.py           # Persistent order history and CRUD operations
 ├── pos_defaults.py            # POS constants
 ├── product_catalog.json       # Source-of-truth product catalog
 ├── orders.json                # Created when the first order is submitted
+├── ui.py                      # Shared prompts and configuration display
 └── README.md                  # Project documentation
 ```
